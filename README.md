@@ -8,7 +8,7 @@
 
 以 [小麥注音／McBopomofoWeb](https://github.com/openvanilla/McBopomofoWeb) 與 [PIME](https://github.com/EasyIME/PIME) 為基礎，調整成更接近 Mac 習慣的 Windows 注音輸入體驗：精簡暗色候選框、CapsLock 中英切換，以及可以放在旁邊點選的 emoji 圖庫。
 
-**[下載 0.2.0 預覽版](https://github.com/lancer1234/bopo-mac-fo/releases/tag/v0.2.0-preview.1)** · [簡易教學](docs/QUICKSTART.md) · [致謝與授權](THIRD_PARTY_NOTICES.md) · [回報問題](https://github.com/lancer1234/bopo-mac-fo/issues)
+**[下載 0.2.1 預覽版](https://github.com/lancer1234/bopo-mac-fo/releases/tag/v0.2.1-preview.1)** · [簡易教學](docs/QUICKSTART.md) · [致謝與授權](THIRD_PARTY_NOTICES.md) · [回報問題](https://github.com/lancer1234/bopo-mac-fo/issues)
 
 <p><img src="docs/images/candidates.png" alt="暗色候選框與末尾的帶聲調注音" width="185">&nbsp;&nbsp;<img src="docs/images/emoji.png" alt="支援分類與搜尋的完整 emoji 浮動面板" width="286"></p>
 
@@ -23,7 +23,7 @@
 
 ## 簡單安裝
 
-1. 到 [Releases](https://github.com/lancer1234/bopo-mac-fo/releases) 下載 **`bopo-mac-fo-0.2.0-windows-x64.zip`**。
+1. 到 [Releases](https://github.com/lancer1234/bopo-mac-fo/releases) 下載 **`bopo-mac-fo-0.2.1-windows-x64.zip`**。
 2. **完整解壓縮**，執行 `Setup.exe`，選擇保留其他輸入法或只使用 bopo MAC fo。
 3. 按「安裝」，由你確認 Windows 管理員提示；完成後重新開啟要輸入文字的應用程式。
 

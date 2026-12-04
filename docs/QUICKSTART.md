@@ -2,7 +2,7 @@
 
 ## 安裝
 
-1. 在 [Release 頁](https://github.com/lancer1234/bopo-mac-fo/releases) 下載 `bopo-mac-fo-0.2.0-windows-x64.zip`，不是下方 GitHub 自動產生的 Source code。
+1. 在 [Release 頁](https://github.com/lancer1234/bopo-mac-fo/releases) 下載 `bopo-mac-fo-0.2.1-windows-x64.zip`，不是下方 GitHub 自動產生的 Source code。
 2. 把 ZIP **全部解壓縮**到一個資料夾，再開啟 `Setup.exe`。
 3. 保留預設的「保留其他輸入法」，或選「只使用 bopo MAC fo」。後者會停用微軟注音與新酷音，並把語言清單整理成只剩本輸入法。
 4. 按「安裝」，自行確認 Windows 的管理員提示。第一次缺少 PIME 時，會從 EasyIME 官方 GitHub 下載前置元件，並核對檔案雜湊。

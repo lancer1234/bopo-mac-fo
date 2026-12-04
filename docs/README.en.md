@@ -18,7 +18,7 @@ An open-source Windows Traditional Chinese input project by [MAKOTO LAB](https:/
 
 ## Install
 
-Download `bopo-mac-fo-0.2.0-windows-x64.zip` from Releases, extract the whole archive, and run `Setup.exe`. Choose whether to keep other input methods, approve the Windows administrator prompt yourself, and reopen your applications.
+Download `bopo-mac-fo-0.2.1-windows-x64.zip` from Releases, extract the whole archive, and run `Setup.exe`. Choose whether to keep other input methods, approve the Windows administrator prompt yourself, and reopen your applications.
 
 Node and the customized native services are bundled. If needed, setup downloads the official PIME prerequisite and verifies its SHA-256. First installation requires Internet access. The preview supports Windows 10/11 x64 and x86 applications on those systems; Windows ARM64 is not supported.
 
