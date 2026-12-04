@@ -12,13 +12,13 @@ An open-source Windows Traditional Chinese input project by [MAKOTO LAB](https:/
 - Tap CapsLock to switch Chinese/English; holding it for approximately 500 ms toggles capitalization immediately at the threshold.
 - A compact dark candidate window with frequency, radical, emoji and decomposition tabs.
 - Enter commits unfinished Bopomofo; a toned phonetic option appears after the Chinese candidates.
-- Ctrl + Alt + E opens a floating, searchable emoji palette with 3,944 sequences (skin-tone variants are grouped under each base emoji and selectable via right-click or long-press).
+- Ctrl + Alt + E opens a floating, searchable emoji palette with 3,944 sequences (tracks frequently used items, supports arrow-key navigation, groups skin-tone variants under right-click or long-press, and allows switching between Noto, Fluent 3D, and Twemoji packs in Settings).
 - Preserve pending text when changing language or inserting an emoji; Shift + symbol keys input upper symbols, while Ctrl + symbol keys input lower keycap characters.
 - Click the gear icon (`⚙`) on the emoji palette or run `BopoSettings.exe` to customize CapsLock hold duration, switching keys, emoji shortcut, keyboard layout, and font size.
 
 ## Install
 
-Download `bopo-mac-fo-0.1.0-windows-x64.zip` from Releases, extract the whole archive, and run `Setup.exe`. Choose whether to keep other input methods, approve the Windows administrator prompt yourself, and reopen your applications.
+Download `bopo-mac-fo-0.2.0-windows-x64.zip` from Releases, extract the whole archive, and run `Setup.exe`. Choose whether to keep other input methods, approve the Windows administrator prompt yourself, and reopen your applications.
 
 Node and the customized native services are bundled. If needed, setup downloads the official PIME prerequisite and verifies its SHA-256. First installation requires Internet access. The preview supports Windows 10/11 x64 and x86 applications on those systems; Windows ARM64 is not supported.
 

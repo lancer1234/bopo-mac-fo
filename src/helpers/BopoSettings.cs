@@ -1,15 +1,35 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 public sealed class BopoSettings : Form {
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+  sealed class CardPanel : Panel {
+    public CardPanel() { DoubleBuffered = true; }
+    protected override void OnPaint(PaintEventArgs e) {
+      base.OnPaint(e);
+      var g = e.Graphics;
+      g.SmoothingMode = SmoothingMode.AntiAlias;
+      using (var p = RoundRect(new Rectangle(0, 0, Width - 1, Height - 1), 10))
+      using (var bg = new SolidBrush(Color.FromArgb(40, 40, 47)))
+      using (var pen = new Pen(Color.FromArgb(58, 58, 68))) {
+        g.FillPath(bg, p);
+        g.DrawPath(pen, p);
+      }
+    }
+  }
 
   readonly CheckBox chkCaps = new CheckBox();
   readonly TrackBar trkHold = new TrackBar();
@@ -17,69 +37,92 @@ public sealed class BopoSettings : Form {
   readonly CheckBox chkShift = new CheckBox();
   readonly CheckBox chkEmoji = new CheckBox();
   readonly TextBox txtHotkey = new TextBox();
+  readonly ComboBox cmbEmojiSet = new ComboBox();
   readonly ComboBox cmbLayout = new ComboBox();
   readonly ComboBox cmbSelectPhrase = new ComboBox();
   readonly NumericUpDown numFontSize = new NumericUpDown();
   readonly CheckBox chkHalfPunct = new CheckBox();
   readonly CheckBox chkEscClear = new CheckBox();
   readonly CheckBox chkBeep = new CheckBox();
+  readonly ProgressBar progress = new ProgressBar();
   readonly Label lblStatus = new Label();
+  readonly Button btnSave = new Button(), btnCancel = new Button(), btnReset = new Button();
 
   uint hkMods = 3, hkKey = 0x45;
-  bool capturingHotkey;
+  bool capturingHotkey, busy;
 
+  static readonly string[] SetKeys = { "noto", "fluent3d", "twemoji", "system" };
+  static readonly string[] SetLabels = { "Google Noto Color Emoji（預設）", "Microsoft Fluent 3D（立體）", "Twitter Twemoji（扁平）", "系統原生字型（Segoe UI）" };
   static readonly string[] LayoutKeys = { "standard", "eten", "eten26", "hsu", "ibm", "ginyieh" };
   static readonly string[] LayoutLabels = { "標準（大千）", "倚天 41 鍵", "倚天 26 鍵", "許氏鍵盤", "IBM 鍵盤", "精業鍵盤" };
   static readonly string[] PhraseKeys = { "before_cursor", "after_cursor" };
   static readonly string[] PhraseLabels = { "在字後選字（Mac 習慣）", "在字前選字" };
 
-  static string PimeConfigPath {
-    get { return Path.Combine(HelperConfig.ConfigDir, "config.json"); }
+  static string PimeConfigPath { get { return Path.Combine(HelperConfig.ConfigDir, "config.json"); } }
+
+  static GraphicsPath RoundRect(Rectangle r, int radius) {
+    var p = new GraphicsPath();
+    int d = Math.Max(2, radius * 2);
+    p.AddArc(r.X, r.Y, d, d, 180, 90);
+    p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+    p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+    p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+    p.CloseFigure();
+    return p;
   }
 
   public BopoSettings() {
     Text = "ㄅㄆMac ㄈ · 輸入法設定";
-    ClientSize = new Size(480, 560);
+    ClientSize = new Size(500, 628);
     StartPosition = FormStartPosition.CenterScreen;
     FormBorderStyle = FormBorderStyle.FixedDialog;
     MaximizeBox = false;
-    BackColor = Color.FromArgb(36, 36, 40);
-    ForeColor = Color.FromArgb(238, 238, 242);
+    BackColor = Color.FromArgb(28, 28, 32);
+    ForeColor = Color.FromArgb(238, 238, 244);
     Font = new Font("Microsoft JhengHei UI", 9.5f);
 
-    var title = new Label { Text = "ㄅㄆMac ㄈ 設定", Font = new Font("Microsoft JhengHei UI", 16f, FontStyle.Bold), Location = new Point(24, 18), AutoSize = true };
-    Controls.Add(title);
+    Controls.Add(new Label {
+      Text = "ㄅㄆMac ㄈ 設定",
+      Font = new Font("Microsoft JhengHei UI", 15f, FontStyle.Bold),
+      Location = new Point(22, 16), AutoSize = true
+    });
+    Controls.Add(new Label {
+      Text = "調整按鍵手感、Emoji 圖集與選字習慣（保留個人詞庫）",
+      Font = new Font("Microsoft JhengHei UI", 8.8f),
+      ForeColor = Color.FromArgb(156, 156, 168),
+      Location = new Point(24, 46), AutoSize = true
+    });
 
-    int y = 62;
-    AddSection("按鍵與快捷鍵", 24, ref y);
-
-    chkCaps.Text = "啟用 CapsLock 短按切中英 / 長按切大寫";
-    chkCaps.SetBounds(28, y, 420, 24);
+    // Card 1: 按鍵與快捷鍵
+    var c1 = CreateCard(20, 76, 460, 150);
+    AddSectionTitle(c1, "按鍵與快捷鍵", 14, 10);
+    chkCaps.Text = "CapsLock 短按切中英 / 長按切換大寫";
+    chkCaps.SetBounds(14, 34, 420, 22);
     chkCaps.CheckedChanged += delegate { trkHold.Enabled = chkCaps.Checked; };
-    Controls.Add(chkCaps); y += 30;
+    c1.Controls.Add(chkCaps);
 
-    var lblHold = new Label { Text = "CapsLock 長按門檻：", Location = new Point(46, y + 4), AutoSize = true, ForeColor = Color.FromArgb(190, 190, 200) };
-    Controls.Add(lblHold);
-    trkHold.SetBounds(190, y, 180, 28);
+    c1.Controls.Add(new Label { Text = "長按門檻", Location = new Point(32, 64), AutoSize = true, ForeColor = Color.FromArgb(182, 182, 194) });
+    trkHold.SetBounds(112, 58, 250, 28);
     trkHold.Minimum = 250; trkHold.Maximum = 800; trkHold.TickFrequency = 50; trkHold.SmallChange = 25; trkHold.LargeChange = 50;
-    trkHold.BackColor = BackColor;
+    trkHold.BackColor = Color.FromArgb(40, 40, 47);
     trkHold.ValueChanged += delegate { lblHoldVal.Text = trkHold.Value + " ms"; };
-    Controls.Add(trkHold);
-    lblHoldVal.SetBounds(380, y + 4, 70, 22);
-    Controls.Add(lblHoldVal); y += 36;
+    c1.Controls.Add(trkHold);
+    lblHoldVal.SetBounds(370, 64, 72, 20);
+    lblHoldVal.ForeColor = Color.FromArgb(120, 180, 255);
+    c1.Controls.Add(lblHoldVal);
 
-    chkShift.Text = "允許單按 Shift 鍵切換中英文（小麥內建）";
-    chkShift.SetBounds(28, y, 420, 24);
-    Controls.Add(chkShift); y += 30;
+    chkShift.Text = "允許單按 Shift 鍵切換中英文";
+    chkShift.SetBounds(14, 92, 420, 22);
+    c1.Controls.Add(chkShift);
 
-    chkEmoji.Text = "啟用 Emoji 浮動面板快捷鍵：";
-    chkEmoji.SetBounds(28, y, 220, 24);
+    chkEmoji.Text = "Emoji 面板快捷鍵：";
+    chkEmoji.SetBounds(14, 118, 156, 22);
     chkEmoji.CheckedChanged += delegate { txtHotkey.Enabled = chkEmoji.Checked; };
-    Controls.Add(chkEmoji);
+    c1.Controls.Add(chkEmoji);
 
-    txtHotkey.SetBounds(254, y, 196, 24);
+    txtHotkey.SetBounds(176, 116, 266, 24);
     txtHotkey.ReadOnly = true;
-    txtHotkey.BackColor = Color.FromArgb(53, 53, 60);
+    txtHotkey.BackColor = Color.FromArgb(54, 54, 62);
     txtHotkey.ForeColor = Color.White;
     txtHotkey.BorderStyle = BorderStyle.FixedSingle;
     txtHotkey.TextAlign = HorizontalAlignment.Center;
@@ -87,78 +130,114 @@ public sealed class BopoSettings : Form {
     txtHotkey.Enter += delegate { capturingHotkey = true; txtHotkey.Text = "請按下組合鍵（例如 Ctrl+Alt+E）"; };
     txtHotkey.Leave += delegate { capturingHotkey = false; txtHotkey.Text = HelperConfig.FormatHotkey(hkMods, hkKey); };
     txtHotkey.KeyDown += OnHotkeyKeyDown;
-    Controls.Add(txtHotkey); y += 40;
+    c1.Controls.Add(txtHotkey);
 
-    AddSection("注音與選字", 24, ref y);
+    // Card 2: 外觀與注音配置
+    var c2 = CreateCard(20, 238, 460, 174);
+    AddSectionTitle(c2, "外觀與注音配置", 14, 10);
 
-    AddLabel("鍵盤排列：", 28, y + 3);
-    cmbLayout.SetBounds(170, y, 280, 26);
-    cmbLayout.DropDownStyle = ComboBoxStyle.DropDownList;
-    cmbLayout.BackColor = Color.FromArgb(53, 53, 60); cmbLayout.ForeColor = Color.White;
-    cmbLayout.Items.AddRange(LayoutLabels);
-    Controls.Add(cmbLayout); y += 34;
+    AddFieldLabel(c2, "Emoji 圖集風格：", 14, 38);
+    StyleCombo(cmbEmojiSet, 154, 35, 288, SetLabels);
+    c2.Controls.Add(cmbEmojiSet);
 
-    AddLabel("選字游標位置：", 28, y + 3);
-    cmbSelectPhrase.SetBounds(170, y, 280, 26);
-    cmbSelectPhrase.DropDownStyle = ComboBoxStyle.DropDownList;
-    cmbSelectPhrase.BackColor = Color.FromArgb(53, 53, 60); cmbSelectPhrase.ForeColor = Color.White;
-    cmbSelectPhrase.Items.AddRange(PhraseLabels);
-    Controls.Add(cmbSelectPhrase); y += 34;
+    AddFieldLabel(c2, "鍵盤排列：", 14, 72);
+    StyleCombo(cmbLayout, 154, 69, 288, LayoutLabels);
+    c2.Controls.Add(cmbLayout);
 
-    AddLabel("候選字體大小：", 28, y + 3);
-    numFontSize.SetBounds(170, y, 90, 26);
+    AddFieldLabel(c2, "選字游標位置：", 14, 106);
+    StyleCombo(cmbSelectPhrase, 154, 103, 288, PhraseLabels);
+    c2.Controls.Add(cmbSelectPhrase);
+
+    AddFieldLabel(c2, "候選字體大小：", 14, 140);
+    numFontSize.SetBounds(154, 137, 88, 24);
     numFontSize.Minimum = 9; numFontSize.Maximum = 24;
-    numFontSize.BackColor = Color.FromArgb(53, 53, 60); numFontSize.ForeColor = Color.White;
-    Controls.Add(numFontSize); y += 40;
+    numFontSize.BackColor = Color.FromArgb(54, 54, 62);
+    numFontSize.ForeColor = Color.White;
+    c2.Controls.Add(numFontSize);
 
-    AddSection("輸入輔助", 24, ref y);
-
+    // Card 3: 輸入輔助
+    var c3 = CreateCard(20, 424, 460, 108);
+    AddSectionTitle(c3, "輸入輔助", 14, 10);
     chkHalfPunct.Text = "預設使用半形標點符號";
-    chkHalfPunct.SetBounds(28, y, 420, 24);
-    Controls.Add(chkHalfPunct); y += 28;
+    chkHalfPunct.SetBounds(14, 34, 420, 22);
+    c3.Controls.Add(chkHalfPunct);
 
     chkEscClear.Text = "按 Esc 一次清空整個組字區";
-    chkEscClear.SetBounds(28, y, 420, 24);
-    Controls.Add(chkEscClear); y += 28;
+    chkEscClear.SetBounds(14, 58, 420, 22);
+    c3.Controls.Add(chkEscClear);
 
     chkBeep.Text = "輸入錯誤時發出系統提示音";
-    chkBeep.SetBounds(28, y, 420, 24);
-    Controls.Add(chkBeep); y += 36;
+    chkBeep.SetBounds(14, 82, 420, 22);
+    c3.Controls.Add(chkBeep);
 
-    lblStatus.SetBounds(24, y, 430, 22);
+    progress.SetBounds(20, 540, 460, 8);
+    progress.Visible = false;
+    Controls.Add(progress);
+
+    lblStatus.SetBounds(22, 552, 456, 20);
+    lblStatus.Font = new Font("Microsoft JhengHei UI", 8.8f);
     lblStatus.ForeColor = Color.FromArgb(140, 210, 160);
     Controls.Add(lblStatus);
 
-    int btnY = 508;
-    var btnReset = MakeButton("恢復預設", 24, btnY, 100, Color.FromArgb(58, 58, 66));
+    int btnY = 578;
+    SetupButton(btnReset, "恢復預設", 20, btnY, 96, Color.FromArgb(52, 52, 60));
     btnReset.Click += delegate { ResetDefaults(); };
     Controls.Add(btnReset);
 
-    var btnCancel = MakeButton("取消", 248, btnY, 92, Color.FromArgb(58, 58, 66));
+    SetupButton(btnCancel, "取消", 272, btnY, 92, Color.FromArgb(52, 52, 60));
     btnCancel.Click += delegate { Close(); };
     Controls.Add(btnCancel);
 
-    var btnSave = MakeButton("儲存並套用", 350, btnY, 106, Color.FromArgb(0, 102, 226));
-    btnSave.Click += delegate { SaveAll(); };
+    SetupButton(btnSave, "儲存並套用", 374, btnY, 106, Color.FromArgb(10, 132, 255));
+    btnSave.Click += async delegate { await SaveAllAsync(); };
     Controls.Add(btnSave);
 
+    FormClosing += delegate(object s, FormClosingEventArgs e) { if (busy) e.Cancel = true; };
     LoadAll();
   }
 
-  void AddSection(string text, int x, ref int y) {
-    var lbl = new Label { Text = text, Font = new Font("Microsoft JhengHei UI", 10f, FontStyle.Bold), ForeColor = Color.FromArgb(130, 175, 255), Location = new Point(x, y), AutoSize = true };
-    Controls.Add(lbl);
-    y += 26;
+  protected override void OnHandleCreated(EventArgs e) {
+    base.OnHandleCreated(e);
+    int dark = 1;
+    try { DwmSetWindowAttribute(Handle, 20, ref dark, 4); } catch { }
   }
 
-  void AddLabel(string text, int x, int y) {
-    Controls.Add(new Label { Text = text, Location = new Point(x, y), AutoSize = true, ForeColor = Color.FromArgb(205, 205, 214) });
+  CardPanel CreateCard(int x, int y, int w, int h) {
+    var p = new CardPanel { Bounds = new Rectangle(x, y, w, h), BackColor = BackColor };
+    Controls.Add(p);
+    return p;
   }
 
-  static Button MakeButton(string text, int x, int y, int w, Color bg) {
-    var b = new Button { Text = text, Bounds = new Rectangle(x, y, w, 34), FlatStyle = FlatStyle.Flat, BackColor = bg, ForeColor = Color.White };
+  static void AddSectionTitle(Control parent, string text, int x, int y) {
+    parent.Controls.Add(new Label {
+      Text = text,
+      Font = new Font("Microsoft JhengHei UI", 9.5f, FontStyle.Bold),
+      ForeColor = Color.FromArgb(115, 175, 255),
+      Location = new Point(x, y), AutoSize = true
+    });
+  }
+
+  static void AddFieldLabel(Control parent, string text, int x, int y) {
+    parent.Controls.Add(new Label { Text = text, Location = new Point(x, y), AutoSize = true, ForeColor = Color.FromArgb(208, 208, 218) });
+  }
+
+  static void StyleCombo(ComboBox cmb, int x, int y, int w, string[] items) {
+    cmb.SetBounds(x, y, w, 24);
+    cmb.DropDownStyle = ComboBoxStyle.DropDownList;
+    cmb.FlatStyle = FlatStyle.Flat;
+    cmb.BackColor = Color.FromArgb(54, 54, 62);
+    cmb.ForeColor = Color.White;
+    cmb.Items.AddRange(items);
+  }
+
+  static void SetupButton(Button b, string text, int x, int y, int w, Color bg) {
+    b.Text = text;
+    b.Bounds = new Rectangle(x, y, w, 34);
+    b.FlatStyle = FlatStyle.Flat;
+    b.BackColor = bg;
+    b.ForeColor = Color.White;
     b.FlatAppearance.BorderSize = 0;
-    return b;
+    b.Cursor = Cursors.Hand;
   }
 
   void OnHotkeyKeyDown(object sender, KeyEventArgs e) {
@@ -185,9 +264,7 @@ public sealed class BopoSettings : Form {
       lblStatus.Text = "請至少搭配 Ctrl、Alt 或 Shift 使用。";
       return;
     }
-    hkMods = mods;
-    hkKey = (uint)e.KeyCode;
-    capturingHotkey = false;
+    hkMods = mods; hkKey = (uint)e.KeyCode; capturingHotkey = false;
     txtHotkey.Text = HelperConfig.FormatHotkey(hkMods, hkKey);
     lblStatus.ForeColor = Color.FromArgb(140, 210, 160);
     lblStatus.Text = "已錄製快捷鍵：" + txtHotkey.Text;
@@ -201,22 +278,19 @@ public sealed class BopoSettings : Form {
     lblHoldVal.Text = trkHold.Value + " ms";
     trkHold.Enabled = chkCaps.Checked;
     chkEmoji.Checked = h.EmojiEnabled;
-    hkMods = h.EmojiHotkeyModifiers;
-    hkKey = h.EmojiHotkeyKey;
+    hkMods = h.EmojiHotkeyModifiers; hkKey = h.EmojiHotkeyKey;
     txtHotkey.Text = HelperConfig.FormatHotkey(hkMods, hkKey);
     txtHotkey.Enabled = chkEmoji.Checked;
 
+    int sIdx = Array.IndexOf(SetKeys, h.EmojiSet);
+    cmbEmojiSet.SelectedIndex = sIdx >= 0 ? sIdx : 0;
+
     string json = File.Exists(PimeConfigPath) ? File.ReadAllText(PimeConfigPath, Encoding.UTF8) : "{}";
-    string layout = ReadJsonStr(json, "layout", "standard");
-    int lIdx = Array.IndexOf(LayoutKeys, layout);
+    int lIdx = Array.IndexOf(LayoutKeys, ReadJsonStr(json, "layout", "standard"));
     cmbLayout.SelectedIndex = lIdx >= 0 ? lIdx : 0;
-
-    string phrase = ReadJsonStr(json, "select_phrase", "before_cursor");
-    int pIdx = Array.IndexOf(PhraseKeys, phrase);
+    int pIdx = Array.IndexOf(PhraseKeys, ReadJsonStr(json, "select_phrase", "before_cursor"));
     cmbSelectPhrase.SelectedIndex = pIdx >= 0 ? pIdx : 0;
-
-    int fontSize = ReadJsonInt(json, "candidate_font_size", 11);
-    numFontSize.Value = Math.Max(9, Math.Min(24, fontSize));
+    numFontSize.Value = Math.Max(9, Math.Min(24, ReadJsonInt(json, "candidate_font_size", 11)));
 
     chkShift.Checked = ReadJsonBool(json, "shift_key_toggle_alphabet_mode", false);
     chkHalfPunct.Checked = ReadJsonBool(json, "half_width_punctuation", false);
@@ -225,30 +299,130 @@ public sealed class BopoSettings : Form {
   }
 
   void ResetDefaults() {
-    chkCaps.Checked = true;
-    trkHold.Value = 500;
-    chkShift.Checked = false;
-    chkEmoji.Checked = true;
-    hkMods = 3; hkKey = 0x45;
+    chkCaps.Checked = true; trkHold.Value = 500; chkShift.Checked = false;
+    chkEmoji.Checked = true; hkMods = 3; hkKey = 0x45;
     txtHotkey.Text = HelperConfig.FormatHotkey(hkMods, hkKey);
-    cmbLayout.SelectedIndex = 0;
-    cmbSelectPhrase.SelectedIndex = 0;
-    numFontSize.Value = 11;
-    chkHalfPunct.Checked = false;
-    chkEscClear.Checked = false;
-    chkBeep.Checked = false;
+    cmbEmojiSet.SelectedIndex = 0; cmbLayout.SelectedIndex = 0; cmbSelectPhrase.SelectedIndex = 0;
+    numFontSize.Value = 11; chkHalfPunct.Checked = false; chkEscClear.Checked = false; chkBeep.Checked = false;
     lblStatus.ForeColor = Color.FromArgb(180, 180, 195);
     lblStatus.Text = "已填入預設值，請按「儲存並套用」生效。";
   }
 
-  void SaveAll() {
+  static bool IsPackReady(string set) {
+    if (set == "system") return true;
+    string p1 = Path.Combine(HelperConfig.PacksRoot, set, "0.png");
+    string p2 = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "EmojiPacks", set, "0.png");
+    string p3 = set == "noto" ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Emoji", "0.png") : "";
+    return File.Exists(p1) || File.Exists(p2) || (p3 != "" && File.Exists(p3));
+  }
+
+  static string ResolvePackFolder(string set) {
+    string p1 = Path.Combine(HelperConfig.PacksRoot, set);
+    if (File.Exists(Path.Combine(p1, "0.png"))) return p1;
+    string p2 = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "EmojiPacks", set);
+    if (File.Exists(Path.Combine(p2, "0.png"))) return p2;
+    return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Emoji");
+  }
+
+  static string ToTwemojiName(string emoji) {
+    var parts = new List<string>();
+    for (int i = 0; i < emoji.Length; i++) {
+      int cp = char.ConvertToUtf32(emoji, i);
+      if (char.IsSurrogatePair(emoji, i)) i++;
+      if (cp == 0xFE0F && !emoji.Contains("\u200D")) continue;
+      parts.Add(cp.ToString("x"));
+    }
+    return string.Join("-", parts);
+  }
+
+  async Task EnsurePackAsync(string set) {
+    if (IsPackReady(set)) return;
+    string dest = Path.Combine(HelperConfig.PacksRoot, set);
+    Directory.CreateDirectory(dest);
+    string catalog = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "catalog.tsv");
+    if (!File.Exists(catalog)) throw new Exception("找不到 catalog.tsv");
+    string[] lines = File.ReadAllLines(catalog, Encoding.UTF8);
+
+    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+    progress.Visible = true;
+    progress.Minimum = 0;
+    progress.Maximum = lines.Length;
+    progress.Value = 0;
+
+    int done = 0;
+    var sem = new SemaphoreSlim(12);
+    var tasks = new List<Task>();
+    for (int i = 0; i < lines.Length; i++) {
+      int idx = i;
+      string[] fields = lines[i].Split('\t');
+      if (fields.Length < 4) { Interlocked.Increment(ref done); continue; }
+      string url = null;
+      if (set == "twemoji") {
+        url = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/72x72/" + ToTwemojiName(fields[0]) + ".png";
+      } else if (set == "fluent3d" && fields[3] != "") {
+        url = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/" + Uri.EscapeUriString(fields[3]);
+      }
+      if (url == null) { Interlocked.Increment(ref done); continue; }
+      string outFile = Path.Combine(dest, idx + ".png");
+      if (File.Exists(outFile)) { Interlocked.Increment(ref done); continue; }
+
+      tasks.Add(Task.Run(async delegate {
+        await sem.WaitAsync();
+        try {
+          using (var wc = new WebClient()) {
+            byte[] data = await wc.DownloadDataTaskAsync(url);
+            if (data != null && data.Length > 8 && data[0] == 0x89 && data[1] == 0x50) {
+              File.WriteAllBytes(outFile, data);
+            }
+          }
+        } catch { }
+        finally {
+          sem.Release();
+          int cur = Interlocked.Increment(ref done);
+          if (cur % 25 == 0 || cur == lines.Length) {
+            try { BeginInvoke((MethodInvoker)delegate {
+              progress.Value = Math.Min(progress.Maximum, cur);
+              lblStatus.Text = string.Format("正在下載圖集 ({0}/{1})…", cur, lines.Length);
+            }); } catch { }
+          }
+        }
+      }));
+    }
+    await Task.WhenAll(tasks);
+    progress.Visible = false;
+  }
+
+  static void SyncCandidateEmojiCache(string set) {
+    if (set == "system") return;
+    string srcDir = ResolvePackFolder(set);
+    string dstDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "McBopomofoCustom", "Emoji");
+    Directory.CreateDirectory(dstDir);
+    for (int i = 0; i < 27; i++) {
+      string s = Path.Combine(srcDir, i + ".png");
+      if (File.Exists(s)) File.Copy(s, Path.Combine(dstDir, i + ".png"), true);
+    }
+  }
+
+  async Task SaveAllAsync() {
+    if (busy) return;
+    busy = true;
+    btnSave.Enabled = false; btnCancel.Enabled = false; btnReset.Enabled = false;
     try {
+      string selectedSet = SetKeys[Math.Max(0, cmbEmojiSet.SelectedIndex)];
+      if (!IsPackReady(selectedSet)) {
+        lblStatus.ForeColor = Color.FromArgb(130, 185, 255);
+        lblStatus.Text = "正在下載所選圖集，請稍候…";
+        await EnsurePackAsync(selectedSet);
+      }
+      SyncCandidateEmojiCache(selectedSet);
+
       var h = new HelperConfig {
         CapsSwitchEnabled = chkCaps.Checked,
         CapsHoldMs = trkHold.Value,
         EmojiEnabled = chkEmoji.Checked,
         EmojiHotkeyModifiers = hkMods,
-        EmojiHotkeyKey = hkKey
+        EmojiHotkeyKey = hkKey,
+        EmojiSet = selectedSet
       };
       h.Save();
 
@@ -264,10 +438,14 @@ public sealed class BopoSettings : Form {
       File.WriteAllText(PimeConfigPath, json, new UTF8Encoding(false));
 
       lblStatus.ForeColor = Color.FromArgb(140, 210, 160);
-      lblStatus.Text = "已儲存！按鍵與面板設定已即時生效（注音設定於下個視窗生效）。";
+      lblStatus.Text = "已儲存！圖集與按鍵設定已即時熱套用。";
     } catch (Exception ex) {
+      progress.Visible = false;
       lblStatus.ForeColor = Color.Orange;
       lblStatus.Text = "儲存失敗：" + ex.Message;
+    } finally {
+      busy = false;
+      btnSave.Enabled = true; btnCancel.Enabled = true; btnReset.Enabled = true;
     }
   }
 
@@ -283,7 +461,6 @@ public sealed class BopoSettings : Form {
     var m = Regex.Match(json, "\"" + key + "\"\\s*:\\s*(-?\\d+)");
     int v; return m.Success && int.TryParse(m.Groups[1].Value, out v) ? v : def;
   }
-
   static string SetJsonRaw(string json, string key, string rawValue) {
     var re = new Regex("(\"" + key + "\"\\s*:\\s*)(?:\"[^\"]*\"|true|false|-?\\d+)", RegexOptions.IgnoreCase);
     if (re.IsMatch(json)) return re.Replace(json, "${1}" + rawValue, 1);

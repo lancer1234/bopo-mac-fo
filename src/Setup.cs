@@ -5,7 +5,7 @@ using System.IO;
 using System.Security.Principal;
 using System.Windows.Forms;
 [assembly:System.Reflection.AssemblyTitle("bopo MAC fo Setup")]
-[assembly:System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
 public sealed class Setup : Form {
  readonly RadioButton keep=new RadioButton(),exclusive=new RadioButton();
  readonly Button install=new Button(),cancel=new Button();readonly Label status=new Label();
@@ -19,7 +19,7 @@ public sealed class Setup : Form {
   keep.Text="保留其他輸入法，將 bopo MAC fo 設為預設";keep.Checked=true;keep.SetBounds(30,177,520,28);Controls.Add(keep);
   exclusive.Text="只使用 bopo MAC fo，停用其他輸入法";exclusive.SetBounds(30,211,520,28);Controls.Add(exclusive);
   var note=new Label {Text="會先備份原設定，再安裝 PIME 元件與登入啟動程式。\n首次安裝需要網路與 Windows 管理員確認。",Location=new Point(32,257),Size=new Size(515,49),ForeColor=Color.FromArgb(176,176,188)};Controls.Add(note);
-  status.SetBounds(32,322,520,30);status.Text="Windows 10／11 x64 · 預覽版 0.1.0";Controls.Add(status);
+  status.SetBounds(32,322,520,30);status.Text="Windows 10／11 x64 · 預覽版 0.2.0";Controls.Add(status);
   cancel.Text="取消";cancel.SetBounds(331,366,100,34);cancel.FlatStyle=FlatStyle.Flat;cancel.Click+=delegate{Close();};Controls.Add(cancel);
   install.Text="安裝";install.SetBounds(443,366,105,34);install.FlatStyle=FlatStyle.Flat;install.BackColor=Color.FromArgb(0,102,226);install.FlatAppearance.BorderSize=0;install.Click+=Install;Controls.Add(install);
   FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;};

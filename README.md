@@ -8,7 +8,7 @@
 
 以 [小麥注音／McBopomofoWeb](https://github.com/openvanilla/McBopomofoWeb) 與 [PIME](https://github.com/EasyIME/PIME) 為基礎，調整成更接近 Mac 習慣的 Windows 注音輸入體驗：精簡暗色候選框、CapsLock 中英切換，以及可以放在旁邊點選的 emoji 圖庫。
 
-**[下載 0.1.0 預覽版](https://github.com/lancer1234/bopo-mac-fo/releases/tag/v0.1.0-preview.1)** · [簡易教學](docs/QUICKSTART.md) · [致謝與授權](THIRD_PARTY_NOTICES.md) · [回報問題](https://github.com/lancer1234/bopo-mac-fo/issues)
+**[下載 0.2.0 預覽版](https://github.com/lancer1234/bopo-mac-fo/releases/tag/v0.2.0-preview.1)** · [簡易教學](docs/QUICKSTART.md) · [致謝與授權](THIRD_PARTY_NOTICES.md) · [回報問題](https://github.com/lancer1234/bopo-mac-fo/issues)
 
 <p><img src="docs/images/candidates.png" alt="暗色候選框與末尾的帶聲調注音" width="185">&nbsp;&nbsp;<img src="docs/images/emoji.png" alt="支援分類與搜尋的完整 emoji 浮動面板" width="286"></p>
 
@@ -18,12 +18,12 @@
 - **CapsLock 切中英**：短按切換中英文；按住約 500 毫秒，當下啟用／關閉大寫鎖定。
 - **小巧的暗色候選框**：詞頻、部首、表情與拆字四個分頁。部首與拆字提供目前候選字的資訊。
 - **注音也能留下來**：未轉成中文前，Enter 可確認注音；選字末尾也有含聲調的注音選項。
-- **浮動 emoji 面板**：Ctrl + Alt + E 開關；支援 3,944 項（將重複膚色摺疊收納，右鍵或長按可選擇膚色），可分類、用中英文搜尋、連續點選插入。
+- **浮動 emoji 面板**：Ctrl + Alt + E 開關；支援 3,944 項（自動記憶常用表情、將重複膚色摺疊收納，右鍵或長按可選膚色），支援鍵盤方向鍵選取、中英文搜尋，並可在 `⚙` 設定頁一鍵切換 Google Noto／Microsoft Fluent 3D／Twemoji 圖集。
 - **保留打字節奏**：插入 emoji 或切換中英時保留未確認文字；Shift＋符號鍵輸入鍵盤上方符號，Ctrl＋符號鍵可輸入按鍵下方字符；點選面板右上 `⚙` 可微調按鍵門檻與注音設定。
 
 ## 簡單安裝
 
-1. 到 [Releases](https://github.com/lancer1234/bopo-mac-fo/releases) 下載 **`bopo-mac-fo-0.1.0-windows-x64.zip`**。
+1. 到 [Releases](https://github.com/lancer1234/bopo-mac-fo/releases) 下載 **`bopo-mac-fo-0.2.0-windows-x64.zip`**。
 2. **完整解壓縮**，執行 `Setup.exe`，選擇保留其他輸入法或只使用 bopo MAC fo。
 3. 按「安裝」，由你確認 Windows 管理員提示；完成後重新開啟要輸入文字的應用程式。
 

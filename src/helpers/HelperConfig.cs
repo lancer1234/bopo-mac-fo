@@ -9,12 +9,16 @@ public sealed class HelperConfig {
   public bool EmojiEnabled = true;
   public uint EmojiHotkeyModifiers = 3; // 1=Alt, 2=Ctrl, 4=Shift
   public uint EmojiHotkeyKey = 0x45;    // 'E'
+  public string EmojiSet = "noto";      // noto | fluent3d | twemoji | system
 
   public static string ConfigDir {
     get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PIME", "mcbopomofo"); }
   }
   public static string FilePath {
     get { return Path.Combine(ConfigDir, "helpers.json"); }
+  }
+  public static string PacksRoot {
+    get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "bopo-mac-fo", "EmojiPacks"); }
   }
 
   public static HelperConfig Load() {
@@ -28,6 +32,8 @@ public sealed class HelperConfig {
       cfg.EmojiEnabled = ReadBool(json, "emojiEnabled", cfg.EmojiEnabled);
       cfg.EmojiHotkeyModifiers = (uint)Clamp(ReadInt(json, "emojiHotkeyModifiers", (int)cfg.EmojiHotkeyModifiers), 1, 7);
       cfg.EmojiHotkeyKey = (uint)Clamp(ReadInt(json, "emojiHotkeyKey", (int)cfg.EmojiHotkeyKey), 0x08, 0xFF);
+      string set = ReadStr(json, "emojiSet", cfg.EmojiSet);
+      if (set == "noto" || set == "fluent3d" || set == "twemoji" || set == "system") cfg.EmojiSet = set;
     } catch { }
     return cfg;
   }
@@ -40,7 +46,8 @@ public sealed class HelperConfig {
     sb.AppendLine("  \"capsHoldMs\": " + Clamp(CapsHoldMs, 200, 1200) + ",");
     sb.AppendLine("  \"emojiEnabled\": " + (EmojiEnabled ? "true" : "false") + ",");
     sb.AppendLine("  \"emojiHotkeyModifiers\": " + EmojiHotkeyModifiers + ",");
-    sb.AppendLine("  \"emojiHotkeyKey\": " + EmojiHotkeyKey);
+    sb.AppendLine("  \"emojiHotkeyKey\": " + EmojiHotkeyKey + ",");
+    sb.AppendLine("  \"emojiSet\": \"" + EmojiSet + "\"");
     sb.AppendLine("}");
     File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
   }
@@ -62,5 +69,9 @@ public sealed class HelperConfig {
   static int ReadInt(string json, string key, int def) {
     var m = Regex.Match(json, "\"" + key + "\"\\s*:\\s*(-?\\d+)");
     int v; return m.Success && int.TryParse(m.Groups[1].Value, out v) ? v : def;
+  }
+  static string ReadStr(string json, string key, string def) {
+    var m = Regex.Match(json, "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"");
+    return m.Success ? m.Groups[1].Value : def;
   }
 }
