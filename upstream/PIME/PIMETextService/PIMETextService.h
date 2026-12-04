@@ -145,7 +145,7 @@ private:
 	void updateLangButtons(); // update status of language bar buttons
 
 	void createCandidateWindow(Ime::EditSession* session);
-	int candFontHeight();
+	int candFontHeight(UINT dpi = 0);
 
 	void closeClient();
 
@@ -158,6 +158,7 @@ private:
 	std::unique_ptr<Ime::MessageWindow> messageWindow_;
 	UINT messageTimerId_;
 	HFONT font_;
+	UINT fontDpi_ = 0;
 	bool updateFont_;
 	int candPerRow_;
 	std::wstring selKeys_;

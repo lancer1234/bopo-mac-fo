@@ -4,8 +4,49 @@
 #include <string>
 
 namespace Ime { namespace CandidateTheme {
+inline UINT effectiveDpi(HWND window, const RECT* targetRect = nullptr) {
+    if (window && ::IsWindow(window)) {
+        typedef UINT (WINAPI *GetDpiForWindow_t)(HWND);
+        static GetDpiForWindow_t pGetDpiForWindow = []() -> GetDpiForWindow_t {
+            HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
+            return user32 ? reinterpret_cast<GetDpiForWindow_t>(::GetProcAddress(user32, "GetDpiForWindow")) : nullptr;
+        }();
+        if (pGetDpiForWindow) {
+            UINT wDpi = pGetDpiForWindow(window);
+            if (wDpi > 0) return wDpi;
+        }
+    }
+    HMONITOR mon = nullptr;
+    if (targetRect) {
+        mon = ::MonitorFromRect(targetRect, MONITOR_DEFAULTTONEAREST);
+    } else if (window && ::IsWindow(window)) {
+        RECT rc = {};
+        if (::GetWindowRect(window, &rc)) {
+            mon = ::MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST);
+        }
+    }
+    if (!mon) {
+        POINT pt = {0, 0};
+        ::GetCursorPos(&pt);
+        mon = ::MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    }
+    if (mon) {
+        typedef HRESULT (WINAPI *GetDpiForMonitor_t)(HMONITOR, int, UINT*, UINT*);
+        static GetDpiForMonitor_t pGetDpiForMonitor = []() -> GetDpiForMonitor_t {
+            HMODULE shcore = ::LoadLibraryW(L"shcore.dll");
+            return shcore ? reinterpret_cast<GetDpiForMonitor_t>(::GetProcAddress(shcore, "GetDpiForMonitor")) : nullptr;
+        }();
+        if (pGetDpiForMonitor) {
+            UINT dpiX = 0, dpiY = 0;
+            if (SUCCEEDED(pGetDpiForMonitor(mon, 0, &dpiX, &dpiY)) && dpiY > 0) {
+                return dpiY;
+            }
+        }
+    }
+    return 96;
+}
 inline int scaled(HWND window, int value) {
-    return MulDiv(value, GetDpiForWindow(window), 96);
+    return MulDiv(value, effectiveDpi(window), 96);
 }
 class PaintSession {
     ULONG_PTR token_ = 0;
@@ -30,7 +71,7 @@ inline void rounded(HDC dc, const RECT& bounds, int diameter, bool panel) {
 inline void frame(HDC dc, const RECT& bounds, int radius) {
     rounded(dc,bounds,radius,true);
 }
-inline bool emoji(HDC dc, const RECT& bounds, const wchar_t* text) {
+inline bool emoji(HDC dc, HWND window, const RECT& bounds, const wchar_t* text) {
     static const wchar_t* symbols[] = {L"😀",L"🙂",L"😂",L"🥰",L"😍",L"😎",L"😭",L"👍",L"🙏",L"❤️",L"🎉",L"✨",L"🔥",L"💪",L"👌",L"🤔",L"😅",L"🥹",L"😊",L"😴",L"😡",L"😱",L"👀",L"✅",L"❌",L"💯",L"👏"};
     int index=-1;
     for(int i=0;i<27;++i) if(wcscmp(text,symbols[i])==0){index=i;break;}
@@ -40,14 +81,15 @@ inline bool emoji(HDC dc, const RECT& bounds, const wchar_t* text) {
     std::wstring path=std::wstring(folder)+L"\\McBopomofoCustom\\Emoji\\"+std::to_wstring(index)+L".png";
     Gdiplus::Image picture(path.c_str());
     if(picture.GetLastStatus()!=Gdiplus::Ok)return false;
-    int side=bounds.bottom-bounds.top-2;
-    if(side>24)side=24;
+    int side=bounds.bottom-bounds.top-scaled(window,2);
+    int maxSide=scaled(window,24);
+    if(side>maxSide)side=maxSide;
     Gdiplus::Graphics graphics(dc);
     graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-    graphics.DrawImage(&picture,bounds.left+1,bounds.top+(bounds.bottom-bounds.top-side)/2,side,side);
+    graphics.DrawImage(&picture,bounds.left+scaled(window,1),bounds.top+(bounds.bottom-bounds.top-side)/2,side,side);
     return true;
 }
-inline void item(HDC dc, const RECT& bounds, wchar_t key,
+inline void item(HDC dc, HWND window, const RECT& bounds, wchar_t key,
                  const wchar_t* text, int keyWidth, bool selected, int radius) {
     int oldMode = SetBkMode(dc, TRANSPARENT);
     COLORREF oldColor = GetTextColor(dc);
@@ -71,9 +113,9 @@ inline void item(HDC dc, const RECT& bounds, wchar_t key,
     if (numberFont) DeleteObject(numberFont);
     RECT wordRect = bounds;
     wordRect.left += keyWidth;
-    wordRect.right -= 8;
+    wordRect.right -= scaled(window, 8);
     SetTextColor(dc, selected ? RGB(255, 255, 255) : RGB(239, 239, 243));
-    if(!emoji(dc,wordRect,text))
+    if(!emoji(dc,window,wordRect,text))
         DrawTextW(dc, text, -1, &wordRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     SetTextColor(dc, oldColor); SetBkMode(dc, oldMode);
 }

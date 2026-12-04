@@ -12,7 +12,7 @@ An open-source Windows Traditional Chinese input project by [MAKOTO LAB](https:/
 - Tap CapsLock to switch Chinese/English; holding it for approximately 500 ms toggles capitalization immediately at the threshold.
 - A compact dark candidate window with frequency, radical, emoji and decomposition tabs.
 - Enter commits unfinished Bopomofo; a toned phonetic option appears after the Chinese candidates.
-- Ctrl + Alt + E opens a floating, searchable emoji palette with 3,944 sequences, including skin-tone and compound variants.
+- Ctrl + Alt + E opens a floating, searchable emoji palette with 3,944 sequences (skin-tone variants are grouped under each base emoji and selectable via right-click or long-press).
 - Preserve pending text when changing language or inserting an emoji.
 
 ## Install
@@ -23,7 +23,7 @@ Node and the customized native services are bundled. If needed, setup downloads 
 
 ## What this project is
 
-This is a customized integration of McBopomofoWeb and PIME, not Apple's input engine. It shares the PIME McBopomofo profile identifier and updates the shared PIME service. Candidate ordering may differ from the macOS app. The 2,840 matched palette images use Microsoft Fluent Emoji; inserted Unicode characters are rendered by the target application or device. Apple artwork and fonts are not included.
+This is a customized integration of McBopomofoWeb and PIME, not Apple's input engine. It shares the PIME McBopomofo profile identifier and updates the shared PIME service. Candidate ordering may differ from the macOS app. All 3,944 palette images use Google Noto Color Emoji (Apache-2.0); inserted Unicode characters are rendered by the target application or device. Apple artwork and fonts are not included.
 
 Added integration code is GPL-2.0; upstream MIT/LGPL notices remain intact, and the CJKVI/CHISE-derived IDS data retains its GPLv2 terms. Modified sources, source data, build scripts, credits and license texts are provided. No personal dictionary or typing history is included in the distribution, and typed text is processed locally.
 

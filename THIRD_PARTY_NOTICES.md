@@ -12,7 +12,7 @@
 | [CJKVI IDS](https://github.com/cjkvi/cjkvi-ids)、[CHISE](https://www.chise.org/) | `ids.txt` 拆字資料與衍生的 `PimeCharacterData.ts` | 上游表示 `ids.txt` 沿用 CHISE 的 GPLv2；`data/ids.txt`、`LICENSES/GPL-2.0.txt`。未將此資料重新宣告為 MIT |
 | [Unicode Consortium](https://www.unicode.org/) | Unicode 17 Unihan、CJKRadicals、emoji-test；部首與 3,944 項 emoji 序列 | Unicode License；`LICENSES/Unicode-3.0.txt`，資料在 `data/` |
 | [CLDR](https://github.com/unicode-org/cldr-json) — Unicode Consortium 與貢獻者 | 繁體中文表情名稱及搜尋關鍵字 | Unicode License；`data/zh-Hant-annotations.json`、`LICENSES/Unicode-3.0.txt` |
-| [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) — Microsoft | 3D 表情預覽圖片，2,840 個序列能對應圖像 | MIT；`LICENSES/Fluent-Emoji-MIT.txt`。圖片放在 Release 安裝包，原始碼保留圖像來源路徑 |
+| [Google Noto Color Emoji](https://github.com/googlefonts/noto-emoji) — Google | 表情符號面板及候選框預覽圖片，3,944 個序列完整對應（含各國國旗） | Apache-2.0；`LICENSES/Noto-Emoji-Apache-2.0.txt`。取得腳本為 `tools/download-noto-emoji.py` |
 | [Node.js](https://nodejs.org/) — Node.js contributors | 安裝包內 Node.js 22.14.0 Windows x64 執行環境 | Node.js 與內含元件原授權完整保留於 `LICENSES/Node.js-LICENSE.txt` |
 | Lodash、Day.js、core-js、chinese_convert、lunar-typescript | McBopomofoWeb 編譯後的相依套件 | 對應原文保留於 `LICENSES/`，bundle 註記保留在 `index.js.LICENSE.txt` |
 | debug、ms、stdio | NIME 執行期相依套件 | MIT；`LICENSES/nime-*` |

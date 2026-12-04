@@ -23,6 +23,7 @@
 #include <libIME2/src/ComPtr.h>
 #include <libIME2/src/Utils.h>
 #include <libIME2/src/LangBarButton.h>
+#include <libIME2/src/CandidateTheme.h>
 #include "PIMEImeModule.h"
 #include "resource.h"
 #include <Shellapi.h>
@@ -248,18 +249,26 @@ void TextService::updateCandidates(Ime::EditSession* session) {
 	createCandidateWindow(session);
 	candidateWindow_->clear();
 
+	RECT textRect = {};
+	bool hasTextRect = selectionRect(session, &textRect);
+	if (hasTextRect) {
+		candidateWindow_->move(textRect.left, textRect.bottom);
+	}
+	UINT targetDpi = Ime::CandidateTheme::effectiveDpi(candidateWindow_->hwnd(), hasTextRect ? &textRect : nullptr);
+
 	// FIXME: is this the right place to do it?
-	if (updateFont_) {
+	if (updateFont_ || fontDpi_ != targetDpi) {
 		// font for candidate and mesasge windows
 		LOGFONT lf;
 		GetObject(font_, sizeof(lf), &lf);
 		::DeleteObject(font_); // delete old font
-		lf.lfHeight = candFontHeight(); // apply the new size
+		lf.lfHeight = candFontHeight(targetDpi); // apply the new size
         lf.lfWidth=0; lf.lfCharSet=DEFAULT_CHARSET; lf.lfQuality=CLEARTYPE_QUALITY;
 		if (!candFontName_.empty()) { // apply new font name
 			wcsncpy(lf.lfFaceName, candFontName_.c_str(), 31);
 		}
 		font_ = CreateFontIndirect(&lf); // create new font
+		fontDpi_ = targetDpi;
 		// if (messageWindow_)
 		//	messageWindow_->setFont(font_);
 		if (candidateWindow_)
@@ -279,9 +288,8 @@ void TextService::updateCandidates(Ime::EditSession* session) {
 	candidateWindow_->recalculateSize();
 	candidateWindow_->refresh();
 
-	RECT textRect;
 	// get the position of composition area from TSF
-	if (selectionRect(session, &textRect)) {
+	if (hasTextRect) {
 		// FIXME: where should we put the candidate window?
 		candidateWindow_->move(textRect.left, textRect.bottom);
 	}
@@ -301,6 +309,21 @@ void TextService::updateCandidatesWindow(Ime::EditSession* session) {
         if (selectionRect(session, &textRect)) {
             // FIXME: where should we put the candidate window?
             candidateWindow_->move(textRect.left, textRect.bottom);
+            UINT targetDpi = Ime::CandidateTheme::effectiveDpi(candidateWindow_->hwnd(), &textRect);
+            if (fontDpi_ != targetDpi) {
+                LOGFONT lf;
+                GetObject(font_, sizeof(lf), &lf);
+                ::DeleteObject(font_);
+                lf.lfHeight = candFontHeight(targetDpi);
+                lf.lfWidth=0; lf.lfCharSet=DEFAULT_CHARSET; lf.lfQuality=CLEARTYPE_QUALITY;
+                if (!candFontName_.empty()) {
+                    wcsncpy(lf.lfFaceName, candFontName_.c_str(), 31);
+                }
+                font_ = CreateFontIndirect(&lf);
+                fontDpi_ = targetDpi;
+                candidateWindow_->setFont(font_);
+                candidateWindow_->move(textRect.left, textRect.bottom);
+            }
         }
     }
 }
@@ -410,15 +433,12 @@ void CALLBACK TextService::onMessageTimeout(HWND hwnd, UINT msg, UINT_PTR id, DW
 void TextService::updateLangButtons() {
 }
 
-int TextService::candFontHeight() {
-	int candFontHeight_ = candFontSize_;
-	HDC hdc = GetDC(NULL);
-	if (hdc)
-	{
-		candFontHeight_ = -MulDiv(candFontSize_, GetDeviceCaps(hdc, LOGPIXELSY), 72);
-		ReleaseDC(NULL, hdc);
+int TextService::candFontHeight(UINT dpi) {
+	if (dpi > 0) {
+		return -MulDiv(candFontSize_, dpi, 72);
 	}
-	return candFontHeight_;
+	UINT effDpi = Ime::CandidateTheme::effectiveDpi(candidateWindow_ ? candidateWindow_->hwnd() : nullptr);
+	return -MulDiv(candFontSize_, effDpi, 72);
 }
 
 void TextService::closeClient() {

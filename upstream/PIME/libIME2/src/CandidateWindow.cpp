@@ -191,6 +191,10 @@ LRESULT CandidateWindow::wndProc(UINT msg, WPARAM wp , LPARAM lp) {
             break;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
+        case 0x02E0: // WM_DPICHANGED
+            recalculateSize();
+            refresh();
+            break;
         default:
             return Window::wndProc(msg, wp, lp);
     }
@@ -238,19 +242,21 @@ void CandidateWindow::onPaint(WPARAM wp, LPARAM lp) {
         MoveToEx(hDC,1,top,nullptr); LineTo(hDC,rc.right-1,top);
         SelectObject(hDC,oldPen); DeleteObject(pen);
         LOGFONTW style = {}; GetObjectW(font_,sizeof(style),&style);
-        style.lfHeight = -MulDiv(9,GetDpiForWindow(hwnd_),72);
+        style.lfHeight = -MulDiv(9,CandidateTheme::effectiveDpi(hwnd_),72);
         style.lfWidth=0; style.lfCharSet=DEFAULT_CHARSET; style.lfQuality=CLEARTYPE_QUALITY;
         lstrcpynW(style.lfFaceName,L"Microsoft JhengHei UI",LF_FACESIZE);
         HFONT footerFont = CreateFontIndirectW(&style);
         HGDIOBJ previous = SelectObject(hDC,footerFont);
         SetBkMode(hDC,TRANSPARENT);
+        int vPad = CandidateTheme::scaled(hwnd_, 4);
+        int tabRadius = CandidateTheme::scaled(hwnd_, 6);
         for(int tab=0;tab<4;++tab) {
-            RECT tabRect = { margin_ + tab*(rc.right-2*margin_)/4, top+4,
-                            margin_ + (tab+1)*(rc.right-2*margin_)/4, rc.bottom-4 };
+            RECT tabRect = { margin_ + tab*(rc.right-2*margin_)/4, top+vPad,
+                            margin_ + (tab+1)*(rc.right-2*margin_)/4, rc.bottom-vPad };
             if(tab == tab_) {
                 HBRUSH brush=CreateSolidBrush(RGB(78,78,84));
                 HGDIOBJ oldBrush=SelectObject(hDC,brush), outline=SelectObject(hDC,GetStockObject(NULL_PEN));
-                RoundRect(hDC,tabRect.left,tabRect.top,tabRect.right,tabRect.bottom,6,6);
+                RoundRect(hDC,tabRect.left,tabRect.top,tabRect.right,tabRect.bottom,tabRadius,tabRadius);
                 SelectObject(hDC,oldBrush);SelectObject(hDC,outline);DeleteObject(brush);
             }
             SetTextColor(hDC,tab==tab_?RGB(255,255,255):RGB(176,176,184));
@@ -267,6 +273,9 @@ void CandidateWindow::onPaint(WPARAM wp, LPARAM lp) {
 }
 
 void CandidateWindow::recalculateSize() {
+    margin_ = CandidateTheme::scaled(hwnd_, 5);
+    rowSpacing_ = CandidateTheme::scaled(hwnd_, 0);
+    colSpacing_ = CandidateTheme::scaled(hwnd_, 10);
     if(items_.empty()) {
         resize(margin_ * 2, margin_ * 2);
         return;
@@ -403,7 +412,7 @@ void CandidateWindow::setUseCursor(bool use) {
 
 void CandidateWindow::paintItem(HDC hDC, int i,  int x, int y) {
     RECT row = { x, y, x + selKeyWidth_ + textWidth_, y + itemHeight_ };
-    CandidateTheme::item(hDC, row, selKeys_[i], items_[i].c_str(), selKeyWidth_,
+    CandidateTheme::item(hDC, hwnd_, row, selKeys_[i], items_[i].c_str(), selKeyWidth_,
                          useCursor_ && i == currentSel_, CandidateTheme::scaled(hwnd_, 8));
 }
 

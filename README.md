@@ -18,7 +18,7 @@
 - **CapsLock 切中英**：短按切換中英文；按住約 500 毫秒，當下啟用／關閉大寫鎖定。
 - **小巧的暗色候選框**：詞頻、部首、表情與拆字四個分頁。部首與拆字提供目前候選字的資訊。
 - **注音也能留下來**：未轉成中文前，Enter 可確認注音；選字末尾也有含聲調的注音選項。
-- **浮動 emoji 面板**：Ctrl + Alt + E 開關；3,944 項（含膚色與組合），可分類、用中英文搜尋、連續點選插入。
+- **浮動 emoji 面板**：Ctrl + Alt + E 開關；支援 3,944 項（將重複膚色摺疊收納，右鍵或長按可選擇膚色），可分類、用中英文搜尋、連續點選插入。
 - **保留打字節奏**：插入 emoji 或切換中英時保留未確認文字；Shift＋符號鍵輸入鍵盤上方符號。
 
 ## 簡單安裝
@@ -50,7 +50,7 @@
 - 目前是 **Windows 10／11 x64 預覽版**，支援 x64 與 x86 應用程式；尚未支援 Windows ARM64。需使用可確認管理員提示的同一個 Windows 帳號。
 - 這是 McBopomofo／PIME 的客製整合，**沿用 PIME 小麥的輸入法識別**，會更新 PIME 共用服務與小麥設定。不是另一套獨立的注音核心；請勿與另一個 PIME 小麥客製版同時安裝。
 - 保留其他輸入法是預設選項。只有自行選擇「只使用 bopo MAC fo」時，才整理語言清單並停用微軟注音、新酷音。
-- 圖庫使用 Microsoft Fluent Emoji，2,840 項有對應彩色圖片，其餘使用系統字型。插入的是標準 Unicode，**顏色與造型由目標程式／裝置決定**；不包含 Apple emoji 圖片或字型。
+- 圖庫使用 Google Noto Color Emoji（Apache-2.0），3,944 項皆有對應彩色圖片。插入的是標準 Unicode，**顏色與造型由目標程式／裝置決定**；不包含 Apple emoji 圖片或字型。
 - 核心輸入已在開發機實測；尚未完成全新 Windows、多使用者與所有應用程式的相容性測試。安裝包未做商業程式碼簽署；遇到 Windows 阻擋時，先核對來源與雜湊，請勿關閉系統防護。
 
 ## 解除安裝與資料
@@ -61,7 +61,7 @@
 
 ## 開源、致謝與開發
 
-謝謝 McBopomofo、McBopomofoWeb、PIME、libIME2、NIME、CJKVI／CHISE、Unicode／CLDR、Microsoft Fluent Emoji，以及所有基礎套件的作者。原始碼和授權保留於 `upstream/`、`LICENSES/`；詳細來源、版本與修改範圍見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+謝謝 McBopomofo、McBopomofoWeb、PIME、libIME2、NIME、CJKVI／CHISE、Unicode／CLDR、Google Noto Color Emoji，以及所有基礎套件的作者。原始碼和授權保留於 `upstream/`、`LICENSES/`；詳細來源、版本與修改範圍見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 新增整合程式碼採 [GPL-2.0](LICENSE)，上游檔案保留原授權；含 GPL 拆字資料的發行內容不可僅視為 MIT。這是社群專案，非 Apple、Microsoft 或上游團隊的官方產品。
 
