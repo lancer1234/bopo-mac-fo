@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -23,8 +24,10 @@ public sealed class EmojiBrowser : Form {
   Font titleFont,smallFont,emojiFont;
   int currentDpi=96,pictureCacheDpi=0;
   readonly ToolTip tips=new ToolTip();readonly TextBox search=new TextBox();
-  readonly System.Windows.Forms.Timer focusTimer=new System.Windows.Forms.Timer {Interval=100},refreshTimer=new System.Windows.Forms.Timer {Interval=2000},holdTimer=new System.Windows.Forms.Timer {Interval=350};
-  IntPtr editor;int hover=-1,page,pressIndex=-1,popupHover=-1;bool hotkeyRegistered,holdTriggered;readonly bool preview=Array.IndexOf(Environment.GetCommandLineArgs(),"--preview")>=0;string category="全部";
+  readonly System.Windows.Forms.Timer focusTimer=new System.Windows.Forms.Timer {Interval=100},refreshTimer=new System.Windows.Forms.Timer {Interval=2000},holdTimer=new System.Windows.Forms.Timer {Interval=350},reloadTimer=new System.Windows.Forms.Timer {Interval=150};
+  FileSystemWatcher watcher;
+  IntPtr editor;int hover=-1,page,pressIndex=-1,popupHover=-1,headerHover=0;bool hotkeyRegistered,holdTriggered,emojiEnabled=true;readonly bool preview=Array.IndexOf(Environment.GetCommandLineArgs(),"--preview")>=0;string category="全部";
+  uint hkModifiers=3,hkKey=0x45;
   Entry popupEntry;Rectangle popupRect;
   const int Hotkey=0x4D45,BaseCell=46,BaseLeftPad=11,BaseTopPad=144,PageSize=42,MaxCachedPictures=256;
   [StructLayout(LayoutKind.Sequential)]struct KeyboardInput {public ushort key,scan;public uint flags,time;public UIntPtr extra;}
@@ -93,6 +96,22 @@ public sealed class EmojiBrowser : Form {
     var area=screen.WorkingArea;
     Location=new Point(area.Right-Width-S(24),area.Bottom-Height-S(24));
   }
+  void ReloadConfig(){
+    var cfg=HelperConfig.Load();
+    emojiEnabled=cfg.EmojiEnabled;
+    hkModifiers=cfg.EmojiHotkeyModifiers;
+    hkKey=cfg.EmojiHotkeyKey;
+    if(IsHandleCreated&&!preview){
+      if(hotkeyRegistered){UnregisterHotKey(Handle,Hotkey);hotkeyRegistered=false;}
+      if(emojiEnabled)hotkeyRegistered=RegisterHotKey(Handle,Hotkey,0x4000|hkModifiers,hkKey);
+      else{hotkeyRegistered=true;if(Visible)Hide();}
+      Invalidate();
+    }
+  }
+  void OpenSettings(){
+    string exe=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"BopoSettings.exe");
+    if(File.Exists(exe))Process.Start(new ProcessStartInfo(exe){WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory});
+  }
   static bool AnalyzeSkin(string emoji,out string baseKey,out int singleTone){
     var sb=new StringBuilder(emoji.Length);
     singleTone=0;bool multi=false;
@@ -148,6 +167,7 @@ public sealed class EmojiBrowser : Form {
     Text="ㄅㄆMac ㄈ · 表情符號";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=true;TopMost=true;
     AutoScaleMode=AutoScaleMode.None;
     BackColor=Color.FromArgb(36,36,40);DoubleBuffered=true;StartPosition=FormStartPosition.Manual;
+    var initCfg=HelperConfig.Load();emojiEnabled=initCfg.EmojiEnabled;hkModifiers=initCfg.EmojiHotkeyModifiers;hkKey=initCfg.EmojiHotkeyKey;
     LoadCatalog();
     search.BorderStyle=BorderStyle.None;search.BackColor=Color.FromArgb(53,53,60);search.ForeColor=Color.White;search.AccessibleName="搜尋表情符號（中文或英文）";
     search.TextChanged+=delegate{Filter();};search.MouseDown+=delegate{ClosePopup();SetForegroundWindow(Handle);search.Focus();};Controls.Add(search);
@@ -157,7 +177,18 @@ public sealed class EmojiBrowser : Form {
     focusTimer.Tick+=delegate{IntPtr current=GetForegroundWindow();if(current!=IntPtr.Zero&&current!=Handle)editor=current;if(Visible){int monDpi=DetectDpi(false);if(monDpi!=currentDpi)ApplyDpi(monDpi,null);}};focusTimer.Start();
     refreshTimer.Tick+=delegate{if(Visible)Invalidate();};refreshTimer.Start();
     holdTimer.Tick+=delegate{holdTimer.Stop();if(pressIndex>=0&&pressIndex<shown.Count&&shown[pressIndex].Variants!=null){holdTriggered=true;OpenPopup(pressIndex);}};
+    reloadTimer.Tick+=delegate{reloadTimer.Stop();ReloadConfig();};
+    try{
+      Directory.CreateDirectory(HelperConfig.ConfigDir);
+      watcher=new FileSystemWatcher(HelperConfig.ConfigDir,"helpers.json");
+      watcher.NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.CreationTime|NotifyFilters.FileName;
+      FileSystemEventHandler onChange=delegate{try{BeginInvoke((MethodInvoker)delegate{reloadTimer.Stop();reloadTimer.Start();});}catch{}};
+      watcher.Changed+=onChange;watcher.Created+=onChange;watcher.Renamed+=delegate{try{BeginInvoke((MethodInvoker)delegate{reloadTimer.Stop();reloadTimer.Start();});}catch{}};
+      watcher.EnableRaisingEvents=true;
+    }catch{}
     MouseMove+=delegate(object sender,MouseEventArgs e){
+      int nextHdr=e.Y<S(38)?(e.X>Width-S(38)?1:(e.X>Width-S(66)?2:0)):0;
+      if(nextHdr!=headerHover){headerHover=nextHdr;tips.SetToolTip(this,nextHdr==2?"輸入法設定":(nextHdr==1?"隱藏":""));Invalidate();}
       if(popupEntry!=null){
         int ph=HitPopup(e.Location);
         if(ph!=popupHover){
@@ -171,7 +202,7 @@ public sealed class EmojiBrowser : Form {
       if(pressIndex>=0&&next!=pressIndex)holdTimer.Stop();
       if(next!=hover){hover=next;tips.SetToolTip(this,next>=0?shown[next].Active.Emoji+"  "+shown[next].Active.Words:"");Invalidate();}
     };
-    MouseLeave+=delegate{hover=-1;popupHover=-1;holdTimer.Stop();Invalidate();};
+    MouseLeave+=delegate{hover=-1;popupHover=-1;headerHover=0;holdTimer.Stop();Invalidate();};
     MouseWheel+=delegate(object sender,MouseEventArgs e){ClosePopup();ChangePage(e.Delta<0?1:-1);};
     MouseDown+=delegate(object sender,MouseEventArgs e){
       if(popupEntry!=null){
@@ -194,7 +225,12 @@ public sealed class EmojiBrowser : Form {
         return;
       }
       if(e.Button!=MouseButtons.Left)return;
-      if(e.Y<S(38)){if(e.X>Width-S(38)){ClosePopup();Hide();}else{ReleaseCapture();SendMessage(Handle,0xA1,new IntPtr(2),IntPtr.Zero);}return;}
+      if(e.Y<S(38)){
+        if(e.X>Width-S(38)){ClosePopup();Hide();}
+        else if(e.X>Width-S(66)){ClosePopup();OpenSettings();}
+        else{ReleaseCapture();SendMessage(Handle,0xA1,new IntPtr(2),IntPtr.Zero);}
+        return;
+      }
       if(e.Y>=S(82)&&e.Y<S(138)){int col=(e.X-S(10))/S(54),row=(e.Y-S(82))/S(27),index=row*6+col;if(e.X>=S(10)&&col<6&&index<categories.Length){category=categories[index];Filter();}return;}
       if(e.Y>=Height-S(40)){if(e.X>Width-S(50))ChangePage(1);else if(e.X>Width-S(100))ChangePage(-1);return;}
       int item=Hit(e.Location);
@@ -239,7 +275,7 @@ public sealed class EmojiBrowser : Form {
   }
   void Filter(){ClosePopup();shown.Clear();foreach(var entry in all){bool matches=category=="全部"||(category=="常用"?entry.Id<27:entry.Category==category);if(matches&&(search.Text.Length==0||entry.Words.IndexOf(search.Text,StringComparison.OrdinalIgnoreCase)>=0||entry.Emoji.Contains(search.Text)))shown.Add(entry);}page=0;hover=-1;Invalidate();}
   void ChangePage(int amount){int next=Math.Max(0,Math.Min(Math.Max(0,(shown.Count-1)/PageSize),page+amount));if(page!=next){page=next;hover=-1;Invalidate();}}
-  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);hotkeyRegistered=preview||RegisterHotKey(Handle,Hotkey,0x4003,0x45);int corner=2;DwmSetWindowAttribute(Handle,33,ref corner,4);}
+  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);hotkeyRegistered=preview||!emojiEnabled||RegisterHotKey(Handle,Hotkey,0x4000|hkModifiers,hkKey);int corner=2;DwmSetWindowAttribute(Handle,33,ref corner,4);}
   protected override void WndProc(ref Message m){
     if(m.Msg==0x02E0){int newDpi=(short)(m.WParam.ToInt64()&0xFFFF);RECT suggested=(RECT)Marshal.PtrToStructure(m.LParam,typeof(RECT));ApplyDpi(newDpi,suggested);m.Result=IntPtr.Zero;return;}
     if(m.Msg==0x21){var point=PointToClient(Cursor.Position);m.Result=new IntPtr(point.Y>=S(42)&&point.Y<=S(76)?1:3);return;}
@@ -270,7 +306,9 @@ public sealed class EmojiBrowser : Form {
   protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.InterpolationMode=InterpolationMode.HighQualityBicubic;
     using(var outline=Round(new Rectangle(0,0,Width-1,Height-1),S(13)))using(var pen=new Pen(Color.FromArgb(80,80,86)))g.DrawPath(pen,outline);
     using(var white=new SolidBrush(Color.FromArgb(240,240,244)))g.DrawString("表情符號",titleFont,white,S(14),S(12));
-    using(var gray=new SolidBrush(Color.FromArgb(160,160,170))){g.DrawString("×",titleFont,gray,Width-S(28),S(9));g.DrawString("‹",titleFont,gray,Width-S(88),Height-S(32));g.DrawString("›",titleFont,gray,Width-S(38),Height-S(32));g.DrawString(shown.Count+" 個  ·  "+(page+1)+" / "+Math.Max(1,(shown.Count+PageSize-1)/PageSize),smallFont,gray,S(12),Height-S(29));}
+    if(headerHover==2)using(var hp=Round(new Rectangle(Width-S(64),S(6),S(28),S(26)),S(6)))using(var hb=new SolidBrush(Color.FromArgb(64,64,72)))g.FillPath(hb,hp);
+    if(headerHover==1)using(var hp=Round(new Rectangle(Width-S(34),S(6),S(28),S(26)),S(6)))using(var hb=new SolidBrush(Color.FromArgb(64,64,72)))g.FillPath(hb,hp);
+    using(var gray=new SolidBrush(Color.FromArgb(160,160,170))){g.DrawString("⚙",smallFont,gray,Width-S(57),S(11));g.DrawString("×",titleFont,gray,Width-S(28),S(9));g.DrawString("‹",titleFont,gray,Width-S(88),Height-S(32));g.DrawString("›",titleFont,gray,Width-S(38),Height-S(32));g.DrawString(shown.Count+" 個  ·  "+(page+1)+" / "+Math.Max(1,(shown.Count+PageSize-1)/PageSize),smallFont,gray,S(12),Height-S(29));}
     using(var path=Round(new Rectangle(S(12),S(42),S(320),S(34)),S(8)))using(var brush=new SolidBrush(Color.FromArgb(53,53,60)))g.FillPath(brush,path);
     if(search.Text.Length==0&&!search.Focused)using(var gray=new SolidBrush(Color.FromArgb(160,160,170)))g.DrawString("搜尋：貓、開心、愛心…",smallFont,gray,S(24),S(49));
     for(int i=0;i<categories.Length;i++){var r=new Rectangle(S(10)+i%6*S(54),S(82)+i/6*S(27),S(51),S(24));bool active=categories[i]==category;if(active)using(var path=Round(r,S(6)))using(var brush=new SolidBrush(Color.FromArgb(72,72,81)))g.FillPath(brush,path);using(var text=new SolidBrush(active?Color.White:Color.FromArgb(180,180,190)))g.DrawString(categories[i],smallFont,text,r.X+S(11),r.Y+S(4));}
@@ -289,7 +327,7 @@ public sealed class EmojiBrowser : Form {
       }
     }
     if(shown.Count==0)g.DrawString("找不到符合的表情符號",smallFont,Brushes.LightGray,S(88),S(230));
-    if(!hotkeyRegistered)g.DrawString("Ctrl + Alt + E 已被其他程式占用",smallFont,Brushes.Orange,S(12),Height-S(48));
+    if(!hotkeyRegistered&&emojiEnabled)g.DrawString(HelperConfig.FormatHotkey(hkModifiers,hkKey)+" 已被其他程式占用",smallFont,Brushes.Orange,S(12),Height-S(48));
     if(popupEntry!=null){
       using(var bg=Round(popupRect,S(10)))using(var brush=new SolidBrush(Color.FromArgb(48,48,56)))using(var pen=new Pen(Color.FromArgb(105,105,118),1.2f)){
         g.FillPath(brush,bg);g.DrawPath(pen,bg);
@@ -306,6 +344,6 @@ public sealed class EmojiBrowser : Form {
     }
   }
   void Insert(int index){if(GetForegroundWindow()==Handle){if(editor==IntPtr.Zero||!IsWindow(editor)||!SetForegroundWindow(editor))return;}var input=new Input[4];for(int i=0;i<4;i++){input[i].type=1;input[i].data.keyboard.key=(ushort)(i<2?131:130);input[i].data.keyboard.scan=(ushort)(i<2?index/128:index%128+1);input[i].data.keyboard.flags=(uint)(i%2==0?0:2);input[i].data.keyboard.extra=new UIntPtr(0x4D434250);}if(SendInput(4,input,Marshal.SizeOf(typeof(Input)))!=4)tips.Show("無法插入：目標程式可能以系統管理員執行。",this,S(12),Height-S(48),3500);}
-  protected override void Dispose(bool disposing){if(disposing){focusTimer.Dispose();refreshTimer.Dispose();holdTimer.Dispose();if(hotkeyRegistered&&!preview)UnregisterHotKey(Handle,Hotkey);ClearPictureCache();if(titleFont!=null)titleFont.Dispose();if(smallFont!=null)smallFont.Dispose();if(emojiFont!=null)emojiFont.Dispose();tips.Dispose();}base.Dispose(disposing);}
+  protected override void Dispose(bool disposing){if(disposing){if(watcher!=null)watcher.Dispose();focusTimer.Dispose();refreshTimer.Dispose();holdTimer.Dispose();reloadTimer.Dispose();if(hotkeyRegistered&&!preview&&emojiEnabled)UnregisterHotKey(Handle,Hotkey);ClearPictureCache();if(titleFont!=null)titleFont.Dispose();if(smallFont!=null)smallFont.Dispose();if(emojiFont!=null)emojiFont.Dispose();tips.Dispose();}base.Dispose(disposing);}
   [STAThread]public static void Main(){bool created;using(var mutex=new Mutex(true,Array.IndexOf(Environment.GetCommandLineArgs(),"--preview")>=0?"Local\\BopoMacFoPalettePreview":"Local\\McBopomofoEmojiPalette",out created)){if(!created)return;try{SetThreadDpiAwarenessContext(new IntPtr(-4));}catch{try{SetProcessDPIAware();}catch{}}Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);using(var form=new EmojiBrowser())Application.Run(form);}}
 }

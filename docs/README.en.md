@@ -13,7 +13,8 @@ An open-source Windows Traditional Chinese input project by [MAKOTO LAB](https:/
 - A compact dark candidate window with frequency, radical, emoji and decomposition tabs.
 - Enter commits unfinished Bopomofo; a toned phonetic option appears after the Chinese candidates.
 - Ctrl + Alt + E opens a floating, searchable emoji palette with 3,944 sequences (skin-tone variants are grouped under each base emoji and selectable via right-click or long-press).
-- Preserve pending text when changing language or inserting an emoji.
+- Preserve pending text when changing language or inserting an emoji; Shift + symbol keys input upper symbols, while Ctrl + symbol keys input lower keycap characters.
+- Click the gear icon (`⚙`) on the emoji palette or run `BopoSettings.exe` to customize CapsLock hold duration, switching keys, emoji shortcut, keyboard layout, and font size.
 
 ## Install
 
